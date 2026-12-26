@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent
 ENV = ROOT / '.env'
 BASE_COMMIT = '93c400e791d70cade2d1be46f4f9aace9e6efac2'
+PREVIOUS_COMMIT = '402ffe663027230415ced9e1e286634f1cd41ebb'
 UP = 'sansan0/TrendRadar'
 FIELDS = ['FEISHU_WEBHOOK_URL', 'AI_API_BASE', 'AI_API_KEY', 'AI_MODEL']
 
@@ -44,7 +45,7 @@ def credentials():
         if not env.get(k):
             env[k] = getpass.getpass('请输入 ' + k + '（隐藏输入，回车确认）: ').strip()
     if not env.get('AI_MODEL'):
-        env['AI_MODEL'] = 'openai/deepseek-chat'
+        env['AI_MODEL'] = 'openai/gpt-5.6-sol'
     if not all(re.fullmatch(r'''[^\s'"#]+''', env[k]) for k in FIELDS):
         raise Stop('字段为空或含不支持的字符，请检查。')
     u = urlsplit(env['AI_API_BASE'])
@@ -82,7 +83,7 @@ def api(path, optional=False, *extra):
 def deploy(user, values):
     repo = user + '/TrendRadar'
     target = 'repos/' + repo
-    if call('git', 'status', '--porcelain') or call('git', 'rev-parse', 'HEAD^') != BASE_COMMIT:
+    if call('git', 'status', '--porcelain') or call('git', 'rev-parse', 'HEAD^') != PREVIOUS_COMMIT:
         raise Stop('工作树或提交与交付版本不一致，已停止自动发布。请手动审查改动。')
     if call('git', 'ls-files', '--', '.env') or call('git', 'check-ignore', '.env') != '.env':
         raise Stop('根目录 .env 未被安全忽略，禁止推送。')
@@ -104,7 +105,7 @@ def deploy(user, values):
     head = call('git', 'rev-parse', 'HEAD')
     ref = target + '/git/ref/heads/master'
     remote = api(ref)['object']['sha']
-    if remote not in (BASE_COMMIT, head):
+    if remote not in (BASE_COMMIT, PREVIOUS_COMMIT, head):
         raise Stop('Fork 与本地版本已分叉或上游已更新。为保留已有改动，不强推；请先人工合并。')
     print('即将向 ' + repo + ' 提交晨报配置，设置同名 Secrets 并触发一次正式推送。')
     if input('核对账号后输入 YES 继续：').strip() != 'YES':
